@@ -1,0 +1,78 @@
+#ifndef QUIREWISE_EBOOK_TEXT_ARCHIVE_H
+#define QUIREWISE_EBOOK_TEXT_ARCHIVE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined(_WIN32) && defined(QUIREWISE_EBOOK_TEXT_ARCHIVE_BUILD_SHARED)
+#  if defined(QUIREWISE_EBOOK_TEXT_ARCHIVE_EXPORTS)
+#    define QUIREWISE_EBOOK_TEXT_ARCHIVE_API __declspec(dllexport)
+#  else
+#    define QUIREWISE_EBOOK_TEXT_ARCHIVE_API __declspec(dllimport)
+#  endif
+#elif defined(__GNUC__) && defined(QUIREWISE_EBOOK_TEXT_ARCHIVE_BUILD_SHARED)
+#  define QUIREWISE_EBOOK_TEXT_ARCHIVE_API __attribute__((visibility("default")))
+#else
+#  define QUIREWISE_EBOOK_TEXT_ARCHIVE_API
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define QUIREWISE_EBOOK_TEXT_ARCHIVE_ABI_VERSION 1u
+
+typedef enum QwTextArchiveKind {
+    QW_TEXT_ARCHIVE_TXTZ = 1,
+    QW_TEXT_ARCHIVE_PMLZ = 2
+} QwTextArchiveKind;
+
+typedef enum QwTextArchiveStatus {
+    QW_TEXT_ARCHIVE_OK = 0,
+    QW_TEXT_ARCHIVE_ERR_INVALID_ARGUMENT = -1,
+    QW_TEXT_ARCHIVE_ERR_OUT_OF_MEMORY = -2,
+    QW_TEXT_ARCHIVE_ERR_ARCHIVE = -3,
+    QW_TEXT_ARCHIVE_ERR_NOT_FOUND = -4,
+    QW_TEXT_ARCHIVE_ERR_RESOURCE_LIMIT = -5
+} QwTextArchiveStatus;
+
+/* text_bytes and member_name_bytes are owned by the document. The name bytes
+ * retain the ZIP entry-name encoding and are not guaranteed to be UTF-8. */
+typedef struct QwTextArchiveDocument {
+    uint8_t *text_bytes;
+    size_t text_size;
+    uint8_t *member_name_bytes;
+    size_t member_name_size;
+    size_t archive_entry_index;
+} QwTextArchiveDocument;
+
+/*! Return the ABI version compiled into the installed ebook package. */
+QUIREWISE_EBOOK_TEXT_ARCHIVE_API uint32_t qwebook_text_archive_abi_version(void);
+
+/* Extracts index.txt/index.pml first, then the first matching text member with
+ * text-like contents. Input bytes are borrowed; release output with
+ * qwebook_text_archive_document_free. out_error, when set, points to a static
+ * diagnostic string owned by the library. */
+QUIREWISE_EBOOK_TEXT_ARCHIVE_API QwTextArchiveStatus qwebook_text_archive_extract_primary(
+    const void *archive_bytes, size_t archive_size, QwTextArchiveKind kind,
+    QwTextArchiveDocument *out_document, const char **out_error);
+/*! Release a document returned by the parser; NULL is accepted. */
+QUIREWISE_EBOOK_TEXT_ARCHIVE_API void qwebook_text_archive_document_free(
+    QwTextArchiveDocument *document);
+
+/* Build a TXTZ (index.txt) or PMLZ (index.pml) archive from UTF-8 text.
+ * The returned archive is malloc-owned and released with
+ * qwebook_text_archive_buffer_free(). */
+QUIREWISE_EBOOK_TEXT_ARCHIVE_API QwTextArchiveStatus qwebook_text_archive_create(
+    QwTextArchiveKind kind, const void *text, size_t text_size,
+    uint8_t **out_archive, size_t *out_size);
+/*! Release a buffer returned by qw_text_archive_create(); NULL is accepted. */
+QUIREWISE_EBOOK_TEXT_ARCHIVE_API void qwebook_text_archive_buffer_free(void *buffer);
+/*! Return a static human-readable name for a status code. */
+QUIREWISE_EBOOK_TEXT_ARCHIVE_API const char *qwebook_text_archive_status_string(int status);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

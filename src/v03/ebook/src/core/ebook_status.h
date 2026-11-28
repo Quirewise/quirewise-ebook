@@ -1,0 +1,19 @@
+#ifndef QUIREWISE_EBOOK_EBOOK_STATUS_H
+#define QUIREWISE_EBOOK_EBOOK_STATUS_H
+
+/* Internal parser status values shared by the ebook format adapters. */
+enum {
+    QWEBOOK_OK = 0,
+    QWEBOOK_ERR_INVALID_ARGUMENT = -1,
+    QWEBOOK_ERR_OUT_OF_MEMORY = -2,
+    QWEBOOK_ERR_IO = -3,
+    QWEBOOK_ERR_FORMAT = -4,
+    QWEBOOK_ERR_UNSUPPORTED = -5,
+    QWEBOOK_ERR_DECODE = -6,
+    QWEBOOK_ERR_NOT_EBOOK = -7,
+    QWEBOOK_ERR_EMPTY = -8,
+    QWEBOOK_ERR_EXTERNAL_DECODER_REQUIRED = -9,
+    QWEBOOK_ERR_RESOURCE_LIMIT = -11
+};
+
+#endif
