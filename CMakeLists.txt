@@ -13,11 +13,32 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 include(CTest)
 
-if(NOT TARGET Quirewise::Base)
-    if(QUIREWISE_BASE_SOURCE_DIR)
-        add_subdirectory("${QUIREWISE_BASE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-base")
+if(NOT TARGET Quirewise::Types)
+    if(QUIREWISE_TYPES_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_TYPES_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-types")
     else()
-        find_package(QuirewiseBase CONFIG REQUIRED)
+        find_package(QuirewiseTypes CONFIG REQUIRED)
+    endif()
+endif()
+if(NOT TARGET Quirewise::Deflate)
+    if(QUIREWISE_DEFLATE_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_DEFLATE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-deflate")
+    else()
+        find_package(QuirewiseDeflate CONFIG REQUIRED)
+    endif()
+endif()
+if(NOT TARGET Quirewise::Crypto)
+    if(QUIREWISE_CRYPTO_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_CRYPTO_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-crypto")
+    else()
+        find_package(QuirewiseCrypto CONFIG REQUIRED)
+    endif()
+endif()
+if(NOT TARGET Quirewise::Charset)
+    if(QUIREWISE_CHARSET_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_CHARSET_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-charset")
+    else()
+        find_package(QuirewiseCharset CONFIG REQUIRED)
     endif()
 endif()
 if(NOT TARGET Quirewise::Archive)
@@ -82,7 +103,7 @@ target_include_directories(quirewise_ebook
         "${CMAKE_CURRENT_SOURCE_DIR}/src/v03/ebook/src/formats/mdict"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/v03/ebook/src/formats/text")
 target_link_libraries(quirewise_ebook
-    PUBLIC Quirewise::Core Quirewise::Base
+    PUBLIC Quirewise::Core Quirewise::Types Quirewise::Deflate Quirewise::Crypto Quirewise::Charset
     PRIVATE
         $<BUILD_INTERFACE:Quirewise::Archive>
         $<BUILD_INTERFACE:Quirewise::Data>

@@ -22,9 +22,9 @@
 
 #include "mdict_internal.h"
 
-#include <quirewise/base/charset.h>
-#include <quirewise/base/compression.h>
-#include <quirewise/base/crypto.h>
+#include "quirewise/charset/charset.h"
+#include "quirewise/deflate/deflate.h"
+#include "quirewise/crypto/crypto.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -423,7 +423,7 @@ static int mdict_parse_header(const uint8_t *bytes, size_t size,
                           "MDict header text is not valid UTF-16");
     }
     stored_adler = mdict_load_le32(bytes + 4u + header_bytes);
-    if (stored_adler != qwbase_compression_adler32(bytes + 4u, header_bytes)) {
+    if (stored_adler != qwdeflate_adler32(bytes + 4u, header_bytes)) {
         qwebook_mdict_buffer_free(&text);
         return mdict_fail(error, error_capacity, QW_MDICT_ERR_FORMAT,
                           "MDict header checksum does not match");
@@ -690,7 +690,7 @@ static int mdict_inflate(const uint8_t *input, size_t input_size,
                          size_t decoded_size, uint8_t **out_data,
                          char *error, size_t error_capacity)
 {
-    QwBaseCompressionInflateStatus status;
+    QwDeflateInflateStatus status;
     size_t written = 0u;
     uint8_t *decoded;
 
@@ -702,9 +702,9 @@ static int mdict_inflate(const uint8_t *input, size_t input_size,
     if (!decoded)
         return mdict_fail(error, error_capacity, QW_MDICT_ERR_OUT_OF_MEMORY,
                           "out of memory while decoding an MDict block");
-    status = qwbase_compression_inflate_zlib_bounded(input, input_size, decoded,
+    status = qwdeflate_inflate_zlib_bounded(input, input_size, decoded,
                                                  decoded_size, &written);
-    if (status != QWBASE_COMPRESSION_INFLATE_OK || written != decoded_size) {
+    if (status != QWDEFLATE_INFLATE_OK || written != decoded_size) {
         free(decoded);
         return mdict_fail(error, error_capacity, QW_MDICT_ERR_DECODE,
                           "MDict zlib block is corrupt");
@@ -760,7 +760,7 @@ static int mdict_decode_block(const uint8_t *block, size_t block_size,
             return mdict_fail(error, error_capacity, QW_MDICT_ERR_FORMAT,
                               "MDict block uses an unknown encryption method");
         }
-        if (qwbase_crypto_ripemd128(block + 4u, 4u, key) != QWBASE_CRYPTO_OK) {
+        if (qwcrypto_ripemd128(block + 4u, 4u, key) != QW_STATUS_OK) {
             free(payload);
             return mdict_fail(error, error_capacity, QW_MDICT_ERR_DECODE,
                               "MDict block key derivation failed");
@@ -775,7 +775,7 @@ static int mdict_decode_block(const uint8_t *block, size_t block_size,
                               "MDict stored block size does not match the index");
         }
         *out_data = payload;
-        computed = qwbase_compression_adler32(payload, payload_size);
+        computed = qwdeflate_adler32(payload, payload_size);
         if (computed != adler) {
             free(payload);
             return mdict_fail(error, error_capacity, QW_MDICT_ERR_DECODE,
@@ -788,7 +788,7 @@ static int mdict_decode_block(const uint8_t *block, size_t block_size,
                                           out_data, error, error_capacity);
         free(payload);
         if (status != QW_MDICT_OK) return status;
-        computed = qwbase_compression_adler32(*out_data, decoded_size);
+        computed = qwdeflate_adler32(*out_data, decoded_size);
         if (computed != adler) {
             free(*out_data);
             *out_data = NULL;
@@ -808,7 +808,7 @@ static int mdict_decode_block(const uint8_t *block, size_t block_size,
         free(payload);
         if (status != QW_MDICT_OK) return status;
     }
-    computed = qwbase_compression_adler32(*out_data, decoded_size);
+    computed = qwdeflate_adler32(*out_data, decoded_size);
     if (computed != adler) {
         free(*out_data);
         *out_data = NULL;
@@ -859,7 +859,7 @@ static int mdict_decode_key_info(const uint8_t *block, size_t block_size,
         seed[5] = 0x36u;
         seed[6] = 0x00u;
         seed[7] = 0x00u;
-        if (qwbase_crypto_ripemd128(seed, sizeof(seed), key) != QWBASE_CRYPTO_OK) {
+        if (qwcrypto_ripemd128(seed, sizeof(seed), key) != QW_STATUS_OK) {
             free(payload);
             return mdict_fail(error, error_capacity, QW_MDICT_ERR_DECODE,
                               "MDict key-block index key derivation failed");
@@ -874,7 +874,7 @@ static int mdict_decode_key_info(const uint8_t *block, size_t block_size,
                                error, error_capacity);
     free(payload);
     if (status != QW_MDICT_OK) return status;
-    computed = qwbase_compression_adler32(*out_data, decoded_size);
+    computed = qwdeflate_adler32(*out_data, decoded_size);
     if (computed != adler) {
         free(*out_data);
         *out_data = NULL;
@@ -914,14 +914,14 @@ static int mdict_append_converted(QwMdictBuffer *out, const QwMdictMeta *meta,
         size_t needed = 0u;
         size_t capacity;
         uint8_t *converted;
-        QwBaseCharsetStatus charset_status;
+        QwStatus charset_status;
         int status;
         if (strcmp(source, "GBK") == 0 || strcmp(source, "GB2312") == 0 ||
             strcmp(source, "GB18030") == 0)
             source = "GB18030";
-        charset_status = qwbase_charset_convert(source, "UTF-8", bytes, size, NULL,
+        charset_status = qwcharset_convert(source, "UTF-8", bytes, size, NULL,
                                             0u, &needed);
-        if (charset_status != QWBASE_CHARSET_OK)
+        if (charset_status != QW_STATUS_OK)
             return mdict_fail(error, error_capacity, QW_MDICT_ERR_UNSUPPORTED,
                               "MDict text encoding is not supported");
         if (!needed) return QW_MDICT_OK;
@@ -935,9 +935,9 @@ static int mdict_append_converted(QwMdictBuffer *out, const QwMdictMeta *meta,
             return mdict_fail(error, error_capacity,
                               QW_MDICT_ERR_OUT_OF_MEMORY,
                               "out of memory while decoding MDict text");
-        charset_status = qwbase_charset_convert(source, "UTF-8", bytes, size,
+        charset_status = qwcharset_convert(source, "UTF-8", bytes, size,
                                             converted, capacity, &needed);
-        if (charset_status != QWBASE_CHARSET_OK) {
+        if (charset_status != QW_STATUS_OK) {
             free(converted);
             return mdict_fail(error, error_capacity,
                               QW_MDICT_ERR_DECODE,
@@ -1392,7 +1392,7 @@ int qwebook_mdict_open(const void *data, size_t size, int resource_file,
     info_size = mdict_load_be64(bytes + position + 24u);
     key_block_size = mdict_load_be64(bytes + position + 32u);
     stored_adler = mdict_load_be32(bytes + position + 40u);
-    if (stored_adler != qwbase_compression_adler32(bytes + position, 40u)) {
+    if (stored_adler != qwdeflate_adler32(bytes + position, 40u)) {
         status = mdict_fail(error, error_capacity, QW_MDICT_ERR_FORMAT,
                             "MDict section table checksum does not match");
         goto fail;

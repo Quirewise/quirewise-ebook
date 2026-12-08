@@ -7,8 +7,8 @@
  * "Encrypted=2" block scrambling the format uses, so both decode paths run.
  */
 
-#include <quirewise/base/compression.h>
-#include <quirewise/base/crypto.h>
+#include "quirewise/deflate/deflate.h"
+#include "quirewise/crypto/crypto.h"
 #include <quirewise/ebook/internal/mdd.h>
 #include <quirewise/ebook/internal/mdx.h>
 
@@ -131,12 +131,12 @@ static void fast_encrypt(uint8_t *data, size_t size, const uint8_t key[16])
 static uint8_t *zlib_stored(const uint8_t *input, size_t input_size,
                             size_t *out_size)
 {
-    size_t bound = qwbase_compression_zlib_stored_bound(input_size);
+    size_t bound = qwdeflate_zlib_stored_bound(input_size);
     uint8_t *output = (uint8_t *)malloc(bound ? bound : 1u);
     size_t written = 0u;
 
     if (!output) fail("out of memory for a compressed fixture");
-    if (!qwbase_compression_deflate_zlib_stored(input, input_size, output, bound,
+    if (!qwdeflate_deflate_zlib_stored(input, input_size, output, bound,
                                             &written))
         fail("zlib stored compression failed");
     *out_size = written;
@@ -151,7 +151,7 @@ static void append_block(TestBuffer *out, const uint8_t *content,
 {
     size_t payload_size = 0u;
     uint8_t *payload = zlib_stored(content, content_size, &payload_size);
-    uint32_t adler = qwbase_compression_adler32(content, content_size);
+    uint32_t adler = qwdeflate_adler32(content, content_size);
     uint32_t descriptor = 2u;
 
     if (with_encryption_bits && encrypted) {
@@ -167,7 +167,7 @@ static void append_block(TestBuffer *out, const uint8_t *content,
         seed[1] = (uint8_t)(adler >> 16);
         seed[2] = (uint8_t)(adler >> 8);
         seed[3] = (uint8_t)adler;
-        if (qwbase_crypto_ripemd128(seed, sizeof(seed), key) != QWBASE_CRYPTO_OK)
+        if (qwcrypto_ripemd128(seed, sizeof(seed), key) != QW_STATUS_OK)
             fail("block key derivation failed");
         fast_encrypt(payload, payload_size, key);
     }
@@ -251,7 +251,7 @@ static void build_container(int resource_file, int encrypted,
     buffer_u64be(&key_info, key_block.size);
 
     {
-        uint32_t adler = qwbase_compression_adler32(key_info.data, key_info.size);
+        uint32_t adler = qwdeflate_adler32(key_info.data, key_info.size);
         uint8_t *compressed = zlib_stored(key_info.data, key_info.size,
                                           &info_size);
         buffer_u32le(&compressed_info, 2u);
@@ -267,7 +267,7 @@ static void build_container(int resource_file, int encrypted,
             seed[5] = 0x36u;
             seed[6] = 0x00u;
             seed[7] = 0x00u;
-            if (qwbase_crypto_ripemd128(seed, sizeof(seed), key) != QWBASE_CRYPTO_OK)
+            if (qwcrypto_ripemd128(seed, sizeof(seed), key) != QW_STATUS_OK)
                 fail("key-index key derivation failed");
             fast_encrypt(compressed, info_size, key);
         }
@@ -289,7 +289,7 @@ static void build_container(int resource_file, int encrypted,
 
     buffer_u32be(out, (uint32_t)header_text.size);
     buffer_append(out, header_text.data, header_text.size);
-    header_adler = qwbase_compression_adler32(header_text.data, header_text.size);
+    header_adler = qwdeflate_adler32(header_text.data, header_text.size);
     {
         uint8_t bytes[4];
         bytes[0] = (uint8_t)header_adler;
@@ -322,7 +322,7 @@ static void build_container(int resource_file, int encrypted,
         buffer_u64be(&numbers, key_info.size);
         buffer_u64be(&numbers, compressed_info.size);
         buffer_u64be(&numbers, key_block_size);
-        numbers_adler = qwbase_compression_adler32(numbers.data, numbers.size);
+        numbers_adler = qwdeflate_adler32(numbers.data, numbers.size);
         buffer_append(out, numbers.data, numbers.size);
         buffer_u32be(out, numbers_adler);
         free(numbers.data);
