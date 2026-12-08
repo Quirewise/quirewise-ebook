@@ -1,7 +1,7 @@
 #ifndef QUIREWISE_EBOOK_DATA_DOCUMENT_INTERNAL_H
 #define QUIREWISE_EBOOK_DATA_DOCUMENT_INTERNAL_H
 
-#include "quirewise/base/format.h"
+#include "quirewise/types/format.h"
 
 #include <stddef.h>
 

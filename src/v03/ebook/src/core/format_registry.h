@@ -1,8 +1,8 @@
 #ifndef QUIREWISE_EBOOK_FORMAT_REGISTRY_INTERNAL_H
 #define QUIREWISE_EBOOK_FORMAT_REGISTRY_INTERNAL_H
 
-#include "quirewise/base/format.h"
-#include "quirewise/base/page_contract.h"
+#include "quirewise/types/format.h"
+#include "quirewise/types/page.h"
 #include "ebook_status.h"
 #include "data_document.h"
 #include "architecture_metadata.h"
@@ -17,7 +17,7 @@ typedef int (*QwFormatProbeFn)(const void *data, size_t size);
 typedef int (*QwFormatDecodeDocumentFn)(const void *data,
                                         size_t size,
                                         const QwConvertOptions *options,
-                                        QwBaseDocument *out_document,
+                                        QwPageDocument *out_document,
                                         QwConvertReport *report);
 typedef int (*QwFormatDecodeLayoutFn)(const void *data,
                                       size_t size,
@@ -57,7 +57,7 @@ typedef int (*QwFormatPdfTransformFn)(const void *data,
 typedef int (*QwFormatPathProbeFn)(const char *path);
 typedef int (*QwFormatDecodeDocumentPathFn)(const char *path,
                                            const QwConvertOptions *options,
-                                           QwBaseDocument *out_document,
+                                           QwPageDocument *out_document,
                                            QwConvertReport *report);
 
 enum QwFormatCapabilities {
