@@ -136,8 +136,8 @@ static uint8_t *zlib_stored(const uint8_t *input, size_t input_size,
     size_t written = 0u;
 
     if (!output) fail("out of memory for a compressed fixture");
-    if (!qwdeflate_deflate_zlib_stored(input, input_size, output, bound,
-                                            &written))
+    if (qwdeflate_deflate_zlib_stored(input, input_size, output, bound,
+                                            &written) != QW_STATUS_OK)
         fail("zlib stored compression failed");
     *out_size = written;
     return output;

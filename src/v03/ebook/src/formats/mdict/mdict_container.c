@@ -690,7 +690,7 @@ static int mdict_inflate(const uint8_t *input, size_t input_size,
                          size_t decoded_size, uint8_t **out_data,
                          char *error, size_t error_capacity)
 {
-    QwDeflateInflateStatus status;
+    QwStatus status;
     size_t written = 0u;
     uint8_t *decoded;
 
@@ -704,7 +704,7 @@ static int mdict_inflate(const uint8_t *input, size_t input_size,
                           "out of memory while decoding an MDict block");
     status = qwdeflate_inflate_zlib_bounded(input, input_size, decoded,
                                                  decoded_size, &written);
-    if (status != QWDEFLATE_INFLATE_OK || written != decoded_size) {
+    if (status != QW_STATUS_OK || written != decoded_size) {
         free(decoded);
         return mdict_fail(error, error_capacity, QW_MDICT_ERR_DECODE,
                           "MDict zlib block is corrupt");
