@@ -1,7 +1,7 @@
 #include "quirewise/ebook/ebook.h"
 
 /* Registers the ebook providers. */
-int quirewise_ebook_register_all(QwError *error) {
+QwStatus quirewise_ebook_register_all(QwError *error) {
     static const QwProvider *(*const providers[])(void) = {
         quirewise_epub_provider,
         quirewise_fb2_provider,

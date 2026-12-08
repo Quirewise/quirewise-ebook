@@ -28,7 +28,7 @@ QW_API const QwProvider *quirewise_mobi_provider(void);
 QW_API const QwProvider *quirewise_azw3_provider(void);
 
 /* Registers every ebook provider that is implemented. Idempotent. */
-QW_API int quirewise_ebook_register_all(QwError *error);
+QW_API QwStatus quirewise_ebook_register_all(QwError *error);
 
 #ifdef __cplusplus
 }
