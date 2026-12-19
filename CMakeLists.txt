@@ -116,11 +116,13 @@ else()
         -Wshadow -Wstrict-prototypes -Wmissing-prototypes)
 endif()
 
+
 install(TARGETS quirewise_ebook EXPORT QuirewiseEbookTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+    PATTERN "internal" EXCLUDE)
 install(EXPORT QuirewiseEbookTargets
     FILE QuirewiseEbookTargets.cmake
     NAMESPACE Quirewise::

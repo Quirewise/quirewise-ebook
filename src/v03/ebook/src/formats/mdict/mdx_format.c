@@ -34,7 +34,7 @@ static int mdx_status_to_ebook(QwMdxStatus status)
  * document package owns PDF emission, this package owns the dictionary. */
 static int mdx_open_layout(const void *data, size_t size,
                            QwInputFormat input_format,
-                           const QwConvertOptions *options,
+                           const QwLegacyConvertOptions *options,
                            QwLayoutDocument *out_document,
                            QwConvertReport *report)
 {

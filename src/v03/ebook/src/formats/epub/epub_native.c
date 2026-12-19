@@ -1375,7 +1375,7 @@ static int epub_layout_requires_legacy(QwXmlNode *nodes, size_t depth)
 
 int qwebook_epub_native_open_layout(const void *data, size_t size,
                                QwInputFormat input_format,
-                               const QwConvertOptions *options,
+                               const QwLegacyConvertOptions *options,
                                QwLayoutDocument *out_document,
                                QwConvertReport *report)
 {
@@ -1569,7 +1569,7 @@ cleanup:
  * produces structured layout. Layout-to-PDF conversion belongs to the internal
  * layout/PDF renderer, which is not part of this package. */
 int qwebook_epub_native_convert(const void *data, size_t size,
-                           const QwConvertOptions *options,
+                           const QwLegacyConvertOptions *options,
                            uint8_t **out_pdf, size_t *out_size,
                            QwConvertReport *report)
 {

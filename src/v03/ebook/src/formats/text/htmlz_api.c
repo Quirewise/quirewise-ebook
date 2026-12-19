@@ -1,6 +1,6 @@
 #include "quirewise/ebook/internal/htmlz.h"
 
-#include "quirewise/archive/internal/archive.h"
+#include "quirewise/archive/archive_reader.h"
 #include "../../core/architecture_metadata.h"
 #include "../../core/byte_utils.h"
 #include "html_probe.h"

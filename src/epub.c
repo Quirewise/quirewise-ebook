@@ -1420,7 +1420,7 @@ static const QwProvider qw_epub_provider_descriptor = {
          QW_FEATURE_LINK | QW_FEATURE_METADATA,
      QW_TIER_T1, QW_QUALITY_A, qw_epub_write},
     {0, 0, 0, 0, 0, 0, 0},
-    {"conformance/epub", qw_epub_oracles, 2, "reports/epub.json"},
+    {"corpus/quirewise-ebook/epub@1.0", qw_epub_oracles, 2, "reports/quirewise-ebook/epub.json"},
     NULL,
     0};
 

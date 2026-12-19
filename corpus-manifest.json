@@ -1,0 +1,454 @@
+{
+ "schema_version": "1.0",
+ "description": "Quirewise corpus owned by quirewise-ebook.",
+ "entries": [
+  {
+   "id": "epub-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "fd8eaec09541fce7b8f2f174f2467a0a24d1ebe24f947d5a903be1fb12469b65",
+   "size": 1833,
+   "format": "epub",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "EPUB：两章、标题/段落/行内样式/链接、嵌套列表、表格、代码块、图片与图注、引用块、元数据",
+   "path": "tests/fixtures/basic.epub",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt"
+    ]
+   }
+  },
+  {
+   "id": "epub-02",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "c9646d398e01f30f7c253c7b9976d6e51e3e062cbc76315ec53e276751d2c7e4",
+   "size": 1017,
+   "format": "epub",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "EPUB：单章标题 + 两段正文",
+   "path": "tests/fixtures/simple.epub",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt"
+    ]
+   }
+  },
+  {
+   "id": "fb2-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "09c5ba085290d3a0af82b2a89fe2eab4587de2f3bb6bf81db42b5c2f56ca9c57",
+   "size": 1384,
+   "format": "fb2",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "FB2：标题/章节、行内样式与链接、诗歌、表格、图片引用、元数据",
+   "path": "tests/fixtures/basic.fb2",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt"
+    ]
+   }
+  },
+  {
+   "id": "fb2-02",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "eabdaf361070ff2a3ed5fa47ea7cfb66418ddfdcc10cf9fcc947f7191094e1d1",
+   "size": 413,
+   "format": "fb2",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "FB2：单节标题 + 两段正文",
+   "path": "tests/fixtures/simple.fb2",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt"
+    ]
+   }
+  },
+  {
+   "id": "mobi-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "3462060607beed9c744ad0dd9be93d822110497cfb2cc6a1b16b32f816357650",
+   "size": 4544,
+   "format": "mobi",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "MOBI：PalmDOC 压缩、EXTH 元数据、标题/段落/列表/引用/代码/图片引用/行内样式",
+   "path": "tests/fixtures/basic.mobi",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt"
+    ]
+   }
+  },
+  {
+   "id": "mobi-02",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "0f825b0797e7cbebffd233c458ad0eebd266d5940b7ddb5006aa95d62472020f",
+   "size": 4544,
+   "format": "mobi",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "MOBI：无压缩文本、单标题 + 两段正文",
+   "path": "tests/fixtures/simple.mobi",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt"
+    ]
+   }
+  },
+  {
+   "id": "mobi-03",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "38974877d3403228b943897d038842bf72c0cd0efa886e9182ebbb6ea22375c5",
+   "size": 4544,
+   "format": "azw3",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "AZW3：MOBI v8 容器、PalmDOC 压缩、单标题 + 段落",
+   "path": "tests/fixtures/azw3.azw3",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt"
+    ]
+   }
+  },
+  {
+   "id": "fb2-damaged-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "d6f5687934be4a0d9530d40f449eeaaac1ebe7de25be07a041e0fc390926e31a",
+   "size": 116,
+   "format": "fb2",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "FB2 根元素错误但 body 完整；R1 以 body 重建根元素",
+   "path": "tests/fixtures/broken.fb2",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R1",
+    "repair_ok": true,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "epub-damaged-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "abd0aa5660d2eb3b1320f34dc96f055d7f34514df4598bc7bb4bd3fdb628c9dd",
+   "size": 1117,
+   "format": "epub",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "EPUB 缺少 container.xml；R1 扫描 OPF",
+   "path": "tests/fixtures/missing_container.epub",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R1",
+    "repair_ok": true,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "epub-damaged-02",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "28c4d75f787bc44bf63bcab5d4e153d8a22f6dd1b1022abd3bdb04cf28b47fba",
+   "size": 1397,
+   "format": "epub",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "EPUB 章节 XML 损坏；R2 从原始字节打捞文本",
+   "path": "tests/fixtures/broken_chapter.epub",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R2",
+    "repair_ok": true,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "mobi-damaged-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "575d095b2388b2087c5ec75a55f4a868cad78675aa3742f60f391b6008806a59",
+   "size": 4544,
+   "format": "mobi",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "MOBI PalmDB 头被清零；R1 扫描 MOBI 头重建记录表",
+   "path": "tests/fixtures/header_damaged.mobi",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R1",
+    "repair_ok": true,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "mobi-damaged-02",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "e3c7c52c62e71180f551d02109bc067fd5405afb14f8b8fcbeb26ba52ef51586",
+   "size": 4544,
+   "format": "mobi",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "MOBI 记录数被清零；R2 从原始字节打捞 HTML",
+   "path": "tests/fixtures/broken_table.mobi",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R2",
+    "repair_ok": true,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "mobi-damaged-03",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "662502afafbbcef1b25aaf9ad64cbc94a8eaa453c0b61a1912e979571dbeb5fc",
+   "size": 4544,
+   "format": "azw3",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "AZW3 PalmDB 头被清零；R1 扫描 MOBI 头重建记录表",
+   "path": "tests/fixtures/header_damaged_azw3.azw3",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R1",
+    "repair_ok": true,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "mobi-damaged-04",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "55cf14b0da2830b4a0c792188f89ecb6d7331b8260a9af1b6fc5a65abf78adcc",
+   "size": 1028,
+   "format": "mobi",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "非 MOBI 字节；R1 必须显式失败（负例）",
+   "path": "tests/fixtures/not_mobi.mobi",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R1",
+    "repair_ok": false,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "fb2-damaged-02",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "e73d662ece7e22cb1c70e8964f6e2dd2706ce1cfb6a5ca34e395c768c5dab45d",
+   "size": 115,
+   "format": "fb2",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "FB2 body 未闭合；R2 从原始字节打捞段落",
+   "path": "tests/fixtures/damaged/fb2/broken-body.fb2",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R2",
+    "repair_ok": true,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "mobi-damaged-05",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "2f384cc686ab8c7a98063bc984e7c111f8cde8c11f6284565db20cdfc37d4c91",
+   "size": 4544,
+   "format": "azw3",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "AZW3 记录数清零；R2 从原始字节打捞 HTML",
+   "path": "tests/fixtures/damaged/mobi/broken-table.azw3",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R2",
+    "repair_ok": true,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "negative-epub-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "1f6ea45fa656e69c1cfbfba390c8cad0e4923d4a0ccf7438eeb680c8199355d4",
+   "size": 28,
+   "format": "epub",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "非 EPUB 字节；R1 必须显式失败",
+   "path": "tests/fixtures/damaged/negative/not-an-epub.epub",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R1",
+    "repair_ok": false,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "epub-damaged-03",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "7f15e7d8735bfbd05b0e6eff0cf50b6eb2a0e0dec38cb31626561b42ec1be0b8",
+   "size": 1358,
+   "format": "epub",
+   "category": "damaged",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "EPUB 缺少 OPF；R3 从章节文件重建 spine",
+   "path": "tests/fixtures/damaged/epub/missing-opf.epub",
+   "expect": {
+    "read_ok": false,
+    "repair_level": "R3",
+    "repair_ok": true,
+    "convert_targets": []
+   }
+  },
+  {
+   "id": "ebook-mdx-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "19b0906a0a205a9806078d58fb25e1f0815b09d162833bc5d514b5ad332dd989",
+   "size": 841,
+   "format": "mdx",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "v0.4 ebook extras: MDict fixture",
+   "path": "tests/data/tiny.mdx",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt",
+     "html",
+     "md"
+    ]
+   }
+  },
+  {
+   "id": "ebook-txtz-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "0352967f8da5e7b1b8464da92880090ac2a569340870a3992644ae8596592bf5",
+   "size": 130,
+   "format": "txtz",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "v0.4 ebook extras: TXTZ",
+   "path": "tests/fixtures/ci/ebook/sample.txtz",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt",
+     "html",
+     "md"
+    ]
+   }
+  },
+  {
+   "id": "ebook-htmlz-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "6673ae0f514a9d0bf67df53d41f5fe73a042a6e141a380ed0a07ee81111524c7",
+   "size": 162,
+   "format": "htmlz",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "v0.4 ebook extras: HTMLZ",
+   "path": "tests/fixtures/ci/ebook/sample.htmlz",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt",
+     "html",
+     "md"
+    ]
+   }
+  },
+  {
+   "id": "ebook-pmlz-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "1c4d36fbac77be8d9d3732dd78793b136de26e64c4227de9932984d2b9b6e256",
+   "size": 133,
+   "format": "pmlz",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "v0.4 ebook extras: PMLZ",
+   "path": "tests/fixtures/ci/ebook/sample.pmlz",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "txt",
+     "html",
+     "md"
+    ]
+   }
+  }
+ ]
+}

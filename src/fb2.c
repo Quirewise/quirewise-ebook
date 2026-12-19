@@ -1216,7 +1216,7 @@ static const QwProvider qw_fb2_provider_descriptor = {
      QW_REPAIR_MASK_R1 | QW_REPAIR_MASK_R2, qw_fb2_read},
     {NULL, 0, 0, 0, 0, QW_TIER_T3, QW_QUALITY_C, NULL},
     {0, 0, 0, 0, 0, 0, 0},
-    {"conformance/fb2", qw_fb2_oracles, 2, "reports/fb2.json"},
+    {"corpus/quirewise-ebook/fb2@1.0", qw_fb2_oracles, 2, "reports/quirewise-ebook/fb2.json"},
     NULL,
     0};
 

@@ -198,7 +198,7 @@ int qwebook_fb2_probe_native(const void *data, size_t size)
  * library only produces structured layout. Layout-to-PDF conversion belongs to
  * the internal Quirewise layout/PDF renderer. */
 static int fb2_convert_to_pdf(const void *data, size_t size,
-                              const QwConvertOptions *options,
+                              const QwLegacyConvertOptions *options,
                               uint8_t **out_pdf, size_t *out_size,
                               QwConvertReport *report)
 {

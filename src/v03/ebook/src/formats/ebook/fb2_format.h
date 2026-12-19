@@ -8,7 +8,7 @@ extern const QwFormatDescriptor qwebook_format_fb2;
 
 int qwebook_fb2_native_open_layout(const void *data, size_t size,
                               QwInputFormat input_format,
-                              const QwConvertOptions *options,
+                              const QwLegacyConvertOptions *options,
                               QwLayoutDocument *out_document,
                               QwConvertReport *report);
 int qwebook_fb2_probe_native(const void *data, size_t size);

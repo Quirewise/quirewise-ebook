@@ -1300,7 +1300,7 @@ static const QwProvider qw_mobi_provider_descriptor = {
          QW_FEATURE_IMAGE | QW_FEATURE_METADATA,
      QW_TIER_T1, QW_QUALITY_B, qw_mobi_write},
     {0, 0, 0, 0, 0, 0, 0},
-    {"conformance/mobi", qw_mobi_oracles, 2, "reports/mobi.json"},
+    {"corpus/quirewise-ebook/mobi@1.0", qw_mobi_oracles, 2, "reports/quirewise-ebook/mobi.json"},
     NULL,
     0};
 
@@ -1320,7 +1320,7 @@ static const QwProvider qw_azw3_provider_descriptor = {
          QW_FEATURE_IMAGE | QW_FEATURE_METADATA,
      QW_TIER_T1, QW_QUALITY_B, qw_mobi_write},
     {0, 0, 0, 0, 0, 0, 0},
-    {"conformance/mobi", qw_mobi_oracles, 2, "reports/mobi.json"},
+    {"corpus/quirewise-ebook/mobi@1.0", qw_mobi_oracles, 2, "reports/quirewise-ebook/mobi.json"},
     NULL,
     0};
 

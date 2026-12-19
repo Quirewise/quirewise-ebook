@@ -1,7 +1,7 @@
 #include "quirewise/ebook/internal/text_archive.h"
 
-#include "quirewise/archive/internal/archive.h"
-#include "quirewise/txt/internal/plain_text.h"
+#include "quirewise/archive/archive_reader.h"
+#include "quirewise/txt/plain_text.h"
 #include "../../core/architecture_metadata.h"
 #include "../../core/byte_utils.h"
 

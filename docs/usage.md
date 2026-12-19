@@ -98,6 +98,6 @@ image bytes when present; MOBI/AZW3 write the alt text and warn
 
 ## Conformance
 
-The provider declares the `conformance/epub` reference and the synthetic
+The provider declares the `corpus/quirewise-ebook/epub@1.0` reference and the synthetic
 fixtures used by `quirewise-conformance`. EPUB, FB2, MOBI and AZW3 are implemented readers in
 this package.

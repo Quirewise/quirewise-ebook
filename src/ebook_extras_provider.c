@@ -204,7 +204,7 @@ static const QwProvider qw_extra_provider_descriptor = {
     {NULL, 0, QW_VIEW_MASK(QW_VIEW_FLOW), QW_VIEW_MASK(QW_VIEW_FLOW), 0,
      QW_TIER_T3, QW_QUALITY_C, NULL},
     {0, 0, 0, 0, 0, 0, 0},
-    {"conformance/ebook-extras", NULL, 0, "reports/ebook-extras.json"},
+    {"corpus/quirewise-ebook/ebook-extras@1.0", NULL, 0, "reports/quirewise-ebook/ebook-extras.json"},
     NULL,
     0};
 

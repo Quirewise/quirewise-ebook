@@ -141,7 +141,7 @@ static const QwProvider test_writer = {
      QW_VIEW_MASK(QW_VIEW_FLOW), QW_FEATURE_TEXT, QW_TIER_T2, QW_QUALITY_B,
      test_writer_run},
     {0, 0, 0, 0, 0, 0},
-    {"conformance/epub", NULL, 0, "reports/epub.json"},
+    {"corpus/quirewise-ebook/epub@1.0", NULL, 0, "reports/quirewise-ebook/epub.json"},
     NULL,
     0};
 
