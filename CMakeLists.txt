@@ -77,6 +77,7 @@ file(GLOB QW_EBOOK_EXTRAS_SOURCES CONFIGURE_DEPENDS
 
 add_library(quirewise_ebook ${QW_LIBRARY_TYPE}
     src/epub.c
+    src/epub_text_util.c
     src/epub_write.c
     src/fb2.c
     src/mobi.c
@@ -177,6 +178,5 @@ endif()
 if(QUIREWISE_BUILD_SHARED AND WIN32)
     set_target_properties(quirewise_ebook PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 endif()
-
 
 
