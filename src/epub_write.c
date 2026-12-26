@@ -444,9 +444,14 @@ static int qw_ep_block(QwEpubWriter *writer, const QwBlock *block) {
         qw_ep_figure(writer, block);
         break;
     case QW_BLOCK_FOOTNOTE:
-        qw_ep_puts(out, "<aside class=\"footnote\">");
-        qw_ep_runs(out, block->runs, block->run_count);
-        qw_ep_puts(out, "</aside>\n");
+        if (qw_ep_puts(out, "<aside class=\"footnote\" role=\"doc-footnote\"") != QW_STATUS_OK ||
+            (block->id && (qw_ep_puts(out, " id=\"") != QW_STATUS_OK ||
+                           qw_ep_escape(out, block->id) != QW_STATUS_OK ||
+                           qw_ep_puts(out, "\"") != QW_STATUS_OK)) ||
+            qw_ep_puts(out, ">") != QW_STATUS_OK ||
+            qw_ep_runs(out, block->runs, block->run_count) != QW_STATUS_OK ||
+            qw_ep_puts(out, "</aside>\n") != QW_STATUS_OK)
+            return QW_STATUS_ERR_OUT_OF_MEMORY;
         break;
     case QW_BLOCK_HR:
         qw_ep_puts(out, "<hr/>\n");

@@ -22,6 +22,13 @@ typedef struct QwEpubItemRef {
     int linear;
 } QwEpubItemRef;
 
+/* Resolve chapter-scoped fragments after reading the entire spine. */
+typedef struct QwEpubFragment {
+    const char *key;
+    const char *destination;
+    QwRun *reference;
+} QwEpubFragment;
+
 typedef struct QwEpub {
     QwArena *arena;
     QwDocumentBuilder *builder;
@@ -31,6 +38,11 @@ typedef struct QwEpub {
     QwXmlDoc *opf_doc;
     char *opf_dir;
     char *chapter_dir;
+    const char *chapter_path;
+    QwEpubFragment *fragments;
+    size_t fragment_count;
+    size_t fragment_capacity;
+    int fragment_error;
     size_t block_count;
     int warned_image;
     int warned_media;
@@ -38,6 +50,81 @@ typedef struct QwEpub {
 } QwEpub;
 
 /* --------------------------------------------------------------- utils --- */
+
+static int qw_epub_token(const char *list, const char *wanted) {
+    size_t n = strlen(wanted);
+    while (list && *list) {
+        size_t length;
+        list += strspn(list, " \t\r\n");
+        length = strcspn(list, " \t\r\n");
+        if (length == n && !memcmp(list, wanted, n)) return 1;
+        list += length;
+    }
+    return 0;
+}
+
+/* A marker with neither pointer records an explicit noteref. Ordinary links
+ * can point to non-note fragments and do not require a footnote target. */
+static int qw_epub_fragment(QwEpub *epub, const char *key, const char *destination,
+                            QwRun *reference) {
+    QwEpubFragment *entry;
+    if (!key) return QW_STATUS_ERR_OUT_OF_MEMORY;
+    if (*key == '#') {
+        key = qw_arena_printf(epub->arena, "%s%s", epub->chapter_path, key);
+        if (!key) return QW_STATUS_ERR_OUT_OF_MEMORY;
+    }
+    if (epub->fragment_count == epub->fragment_capacity) {
+        size_t capacity = epub->fragment_capacity ? epub->fragment_capacity * 2u : 16u;
+        if (capacity <= epub->fragment_capacity || capacity > SIZE_MAX / sizeof(*entry))
+            return QW_STATUS_ERR_RESOURCE_LIMIT;
+        entry = qw_arena_alloc(epub->arena, capacity * sizeof(*entry), sizeof(void *));
+        if (!entry) return QW_STATUS_ERR_OUT_OF_MEMORY;
+        if (epub->fragment_count)
+            memcpy(entry, epub->fragments, epub->fragment_count * sizeof(*entry));
+        epub->fragments = entry;
+        epub->fragment_capacity = capacity;
+    }
+    entry = &epub->fragments[epub->fragment_count++];
+    entry->key = key;
+    entry->destination = destination;
+    entry->reference = reference;
+    return QW_STATUS_OK;
+}
+
+static int qw_epub_compare_fragments(const void *a, const void *b) {
+    return strcmp(((const QwEpubFragment *)a)->key, ((const QwEpubFragment *)b)->key);
+}
+
+static void qw_epub_bind_notes(QwEpub *epub) {
+    QwEpubFragment *items = epub->fragments;
+    size_t i = 0;
+    if (!epub->fragment_count) return;
+    qsort(items, epub->fragment_count, sizeof(*items), qw_epub_compare_fragments);
+    while (i < epub->fragment_count) {
+        size_t j = i, destinations = 0;
+        int required = 0;
+        const char *destination = NULL;
+        while (j < epub->fragment_count && !strcmp(items[i].key, items[j].key)) {
+            if (items[j].destination) {
+                destination = items[j].destination;
+                ++destinations;
+            } else if (!items[j].reference) {
+                required = 1;
+            }
+            ++j;
+        }
+        if (destinations > 1 && epub->report)
+            qw_report_add_warning(epub->report, "ebook/ambiguous_footnote",
+                                  "multiple notes share an anchor", items[i].key);
+        if (!destinations && required && epub->report)
+            qw_report_add_warning(epub->report, "ebook/missing_footnote",
+                                  "the referenced note was not found", items[i].key);
+        for (; i < j; ++i) {
+            if (destinations == 1 && items[i].reference)
+                items[i].reference->href = destination;
+        }
+    }
+}
 
 static char *qw_epub_strdup(QwEpub *epub, const char *text) {
     return qw_arena_strdup(epub->arena, text);
@@ -283,6 +370,11 @@ static void qw_epub_walk_inline(QwEpub *epub, QwBlock *block,
             continue;
         }
         if (qw_epub_is_block(child->local)) {
+            if (block->kind == QW_BLOCK_FOOTNOTE) {
+                if (block->run_count)
+                    qw_epub_append_run(epub, block, "\n", 1, flags, NULL, 0);
+                qw_epub_walk_inline(epub, block, child, flags, href, preserve_space);
+            }
             continue;
         }
         if (strcmp(child->local, "strong") == 0 ||
@@ -332,6 +424,13 @@ static void qw_epub_walk_inline(QwEpub *epub, QwBlock *block,
                     resolved = qw_epub_strdup(epub, target);
                 } else {
                     resolved = qw_epub_resolve(epub, epub->chapter_dir, target);
+                }
+                if (epub->chapter_path && resolved && !epub->fragment_error &&
+                    !strstr(resolved, "://") &&
+                    (qw_epub_token(qw_xml_attr(child, "http://www.idpf.org/2007/ops", "type"),
+                                   "noteref") ||
+                     qw_epub_token(qw_xml_attr_any(child, "role"), "doc-noteref"))) {
+                    epub->fragment_error = qw_epub_fragment(epub, resolved, NULL, NULL);
                 }
             }
             qw_epub_walk_inline(epub, block, child, flags,
@@ -432,6 +531,27 @@ static int qw_epub_emit_paragraph(QwEpub *epub, QwSection *section,
         block->heading_level = heading_level;
     }
     qw_epub_walk_inline(epub, block, node, 0, NULL, 0);
+    if (epub->chapter_path) {
+        size_t i;
+        const char *id = qw_xml_attr_any(node, "id");
+        if (kind == QW_BLOCK_FOOTNOTE && id && *id) {
+            const char *key = qw_arena_printf(epub->arena, "%s#%s", epub->chapter_path, id);
+            const char *destination;
+            if (!block->id) return QW_STATUS_ERR_OUT_OF_MEMORY;
+            destination = qw_arena_printf(epub->arena, "#%s", block->id);
+            if (!destination) return QW_STATUS_ERR_OUT_OF_MEMORY;
+            status = qw_epub_fragment(epub, key, destination, NULL);
+            if (status != QW_STATUS_OK) return status;
+        }
+        /* The run array is stable once the block is complete. */
+        for (i = 0; i < block->run_count; ++i) {
+            QwRun *run = &block->runs[i];
+            const char *key = run->href;
+            if (!key || !strchr(key, '#') || strstr(key, "://")) continue;
+            status = qw_epub_fragment(epub, key, NULL, run);
+            if (status != QW_STATUS_OK) return status;
+        }
+    }
     if (block->run_count == 0) {
         /* Empty paragraphs carry no content; keep the document compact. */
         block->kind = QW_BLOCK_PARAGRAPH;
@@ -872,6 +992,12 @@ static int qw_epub_walk_child(QwEpub *epub, QwSection *section,
     if (strcmp(child->local, "hr") == 0) {
         QwBlock *block;
         return qw_epub_add_block(epub, section, QW_BLOCK_HR, &block);
+    }
+    if (strcmp(child->local, "aside") == 0 &&
+        (qw_epub_token(qw_xml_attr(child, "http://www.idpf.org/2007/ops", "type"), "footnote") ||
+         qw_epub_token(qw_xml_attr_any(child, "role"), "doc-footnote") ||
+         qw_epub_token(qw_xml_attr_any(child, "class"), "footnote"))) {
+        return qw_epub_emit_paragraph(epub, section, child, QW_BLOCK_FOOTNOTE, 0);
     }
     if (strcmp(child->local, "div") == 0 ||
         strcmp(child->local, "section") == 0 ||
@@ -1372,7 +1498,9 @@ static int qw_epub_read(const QwProvider *provider, QwSource *source,
                              "a chapter has no body", path);
                 continue;
             }
+            epub.chapter_path = path;
             status = qw_epub_walk_blocks(&epub, section, body);
+            if (status == QW_STATUS_OK) status = epub.fragment_error;
             if (status != QW_STATUS_OK) {
                 qw_buffer_free(&buffer);
                 return status;
@@ -1381,6 +1509,7 @@ static int qw_epub_read(const QwProvider *provider, QwSource *source,
         }
     }
     qw_buffer_free(&buffer);
+    qw_epub_bind_notes(&epub);
     if (chapters == 0 && epub.zip_error_status == QW_STATUS_ERR_RESOURCE_LIMIT) {
         qw_error_set(&error, QW_STATUS_ERR_RESOURCE_LIMIT,
                      "ebook/zip_budget",
