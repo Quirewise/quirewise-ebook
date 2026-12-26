@@ -9,7 +9,7 @@ MDict container without a third-party sample.
 - Provenance: written by this repository's own generator from the published
   engine-2.0 layout; no text, image or other material from a third-party
   dictionary is included.
-- License: the same MIT grant as the rest of this repository.
+- License: the same Apache-2.0 grant as the rest of this repository.
 - Regenerate with `python generate_mdict_fixtures.py`; the writer is
   deterministic, so the bytes should not change unless the writer changes.
 
