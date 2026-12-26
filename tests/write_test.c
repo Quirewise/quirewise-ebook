@@ -91,7 +91,10 @@ static QwDocument *build_document(void) {
     block->list.kind = QW_LIST_ORDERED;
     block->list.level = 2;
     block->list.ordinal = 1;
-    add_run(builder, block, "Nested item");
+    run = add_run(builder, block, "Nested item");
+    run->style.flags = QW_STYLE_BOLD;
+    run->href = qw_arena_strdup(qw_document_builder_arena(builder),
+                                "https://quirewise.example/nested");
 
     block = qw_flow_section_add_block(section, QW_BLOCK_TABLE);
     CHECK(qw_block_init_table(block, 2, 2, 1) == QW_STATUS_OK);
@@ -298,6 +301,17 @@ static void check_epub(const QwDocument *original) {
                     }
                 }
                 if (block->kind == QW_BLOCK_LIST) {
+                    CHECK(block->run_count == 1);
+                    if (block->run_count && lists == 0) {
+                        CHECK(block->list.level == 1 && block->list.kind == QW_LIST_UNORDERED);
+                        CHECK(!strcmp(block->runs[0].text, "Item one"));
+                    } else if (block->run_count && lists == 1) {
+                        CHECK(block->list.level == 2 && block->list.kind == QW_LIST_ORDERED);
+                        CHECK(!strcmp(block->runs[0].text, "Nested item"));
+                        CHECK(block->runs[0].style.flags & QW_STYLE_BOLD);
+                        CHECK(block->runs[0].href &&
+                              !strcmp(block->runs[0].href, "https://quirewise.example/nested"));
+                    }
                     lists++;
                 }
                 if (block->kind == QW_BLOCK_TABLE &&

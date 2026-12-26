@@ -40,7 +40,7 @@ a `doc-footnote` role, or the legacy `footnote` class. The Flow view stores
 its text and inline styles in a `QW_BLOCK_FOOTNOTE`. Nested blocks become
 inline content. The original nested structure is not retained.
 
-Paragraph and heading links to a unique note use `#` followed by the Flow
+Paragraph, heading and list links to a unique note use `#` followed by the Flow
 block ID. For example, a link to `../notes.xhtml#n1` can become
 `#flow:block:3`. Compare the part after `#` with the destination block's
 `id` in the same document. IDs can change when a book is rebuilt. The EPUB
@@ -52,6 +52,11 @@ within one chapter produce `ebook/ambiguous_footnote`. An explicit local
 Neither case rewrites the link to an arbitrary block. Ordinary unresolved
 links retain the usual link handling. This mapping covers linear spine
 chapters and does not reconstruct the original navigation document.
+
+Nested lists retain their level and ordered or unordered kind. Inline links
+and emphasis on a list item are read before its child lists. Whitespace-only
+indentation around a nested list is excluded from the parent item's text.
+The Flow view groups the parent's inline content before its children.
 
 Metadata: `dc:title → title`, `dc:creator → author`, `dc:language → language`,
 `dc:subject → subject`, `dc:description → subject` when no subject is present.
