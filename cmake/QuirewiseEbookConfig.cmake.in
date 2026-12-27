@@ -5,7 +5,11 @@ find_dependency(QuirewiseCore CONFIG)
 find_dependency(QuirewiseDeflate CONFIG)
 find_dependency(QuirewiseCrypto CONFIG)
 find_dependency(QuirewiseCharset CONFIG)
-
+if(NOT @QUIREWISE_BUILD_SHARED@ OR UNIX)
+    find_dependency(QuirewiseArchive CONFIG)
+    find_dependency(QuirewiseData CONFIG)
+    find_dependency(QuirewiseTxt CONFIG)
+endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/QuirewiseEbookTargets.cmake")
 
