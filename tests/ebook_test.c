@@ -178,6 +178,18 @@ static void check_note_links(const QwDocument *document) {
         CHECK(a && a[0] == '#' && first->id && !strcmp(a + 1, first->id));
         CHECK(b && b[0] == '#' && second->id && !strcmp(b + 1, second->id));
     }
+    {
+        const QwBlock *heading = find_block(section, QW_BLOCK_HEADING, "Destination");
+        const QwBlock *link = find_block(section, QW_BLOCK_PARAGRAPH, "Visit");
+        const QwBlock *para = find_block(section, QW_BLOCK_PARAGRAPH, "Body target");
+        const QwBlock *jump = find_block(section, QW_BLOCK_PARAGRAPH, "Jump");
+        CHECK(para && para->id && jump && jump->run_count == 1 &&
+              jump->runs[0].href && jump->runs[0].href[0] == '#' &&
+              !strcmp(jump->runs[0].href + 1, para->id));
+        CHECK(heading && heading->id && link && link->run_count == 1 &&
+              link->runs[0].href && link->runs[0].href[0] == '#' &&
+              !strcmp(link->runs[0].href + 1, heading->id));
+    }
     CHECK(second->run_count && (second->runs[0].style.flags & QW_STYLE_BOLD));
 }
 
@@ -204,10 +216,13 @@ static void check_epub_notes(int ambiguous) {
         "<html xmlns:e=\"http://www.idpf.org/2007/ops\"><body>"
         "<p><a e:type=\"noteref\" href=\"#fn\">Local</a>"
         "<a e:type=\"noteref\" href=\"../notes.xhtml#fn\">Remote</a></p>"
+        "<h1 id=\"target\">Start</h1>"
+        "<p><a href=\"../notes.xhtml#target\">Visit</a></p>"
+        "<p><a href=\"../notes.xhtml#body\">Jump</a></p>"
         "<aside id=\"fn\" e:type=\"annotation footnote\">Local note</aside>"
         "<aside class=\"not-footnote\"><p>Ordinary aside</p></aside></body></html>";
     static const char notes[] =
-        "<html><body><aside id=\"fn\" role=\"doc-footnote\">"
+        "<html><body><h2 id=\"target\">Destination</h2><p id=\"body\">Body target</p><aside id=\"fn\" role=\"doc-footnote\">"
         "<p><strong>Other note</strong></p></aside></body></html>";
     static const char conflicts[] =
         "<html xmlns:e=\"http://www.idpf.org/2007/ops\"><body>"

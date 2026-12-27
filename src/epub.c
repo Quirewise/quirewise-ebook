@@ -91,11 +91,12 @@ static void qw_epub_bind_notes(QwEpub *epub) {
     qsort(items, epub->fragment_count, sizeof(*items), qw_epub_compare_fragments);
     while (i < epub->fragment_count) {
         size_t j = i, destinations = 0;
-        int required = 0;
+        int required = 0, notes = 0;
         const char *destination = NULL;
         while (j < epub->fragment_count && !strcmp(items[i].key, items[j].key)) {
             if (items[j].destination) {
                 destination = items[j].destination;
+                if (strncmp(destination, "#epub-anchor-", 13u)) ++notes;
                 ++destinations;
             } else if (!items[j].reference) {
                 required = 1;
@@ -103,9 +104,10 @@ static void qw_epub_bind_notes(QwEpub *epub) {
             ++j;
         }
         if (destinations > 1 && epub->report)
-            qw_report_add_warning(epub->report, "ebook/ambiguous_footnote",
-                                  "multiple notes share an anchor", items[i].key);
-        if (!destinations && required && epub->report)
+            qw_report_add_warning(epub->report, notes ? "ebook/ambiguous_footnote" :
+                                  "ebook/ambiguous_anchor",
+                                  "multiple blocks share an anchor", items[i].key);
+        if (!notes && required && epub->report)
             qw_report_add_warning(epub->report, "ebook/missing_footnote",
                                   "the referenced note was not found", items[i].key);
         for (; i < j; ++i) {
@@ -488,7 +490,8 @@ static int qw_epub_emit_paragraph(QwEpub *epub, QwSection *section,
                                   QwBlockKind kind, int heading_level) {
     QwBlock *block;
     int status;
-    if (!qw_epub_node_has_text(node)) {
+    const char *id = qw_xml_attr_any(node, "id");
+    if (!qw_epub_node_has_text(node) && (!id || !*id)) {
         return QW_STATUS_OK;
     }
     status = qw_epub_add_block(epub, section, kind, &block);
@@ -500,10 +503,14 @@ static int qw_epub_emit_paragraph(QwEpub *epub, QwSection *section,
     }
     qw_epub_walk_inline(epub, block, node, 0, NULL, 0);
     if (epub->chapter_path) {
-        const char *id = qw_xml_attr_any(node, "id");
-        if (kind == QW_BLOCK_FOOTNOTE && id && *id) {
+        if (id && *id) {
             const char *key = qw_arena_printf(epub->arena, "%s#%s", epub->chapter_path, id);
             const char *destination;
+            /* Source IDs are chapter-local. Keep one target for each block
+             * in the combined chapter, including empty anchor paragraphs. */
+            if (kind != QW_BLOCK_FOOTNOTE)
+                block->id = qw_arena_printf(epub->arena, "epub-anchor-%zu",
+                                            epub->block_count);
             if (!block->id) return QW_STATUS_ERR_OUT_OF_MEMORY;
             destination = qw_arena_printf(epub->arena, "#%s", block->id);
             if (!destination) return QW_STATUS_ERR_OUT_OF_MEMORY;
@@ -511,8 +518,8 @@ static int qw_epub_emit_paragraph(QwEpub *epub, QwSection *section,
             if (status != QW_STATUS_OK) return status;
         }
     }
-    if (block->run_count == 0) {
-        /* Empty paragraphs carry no content; keep the document compact. */
+    if (block->run_count == 0 && kind != QW_BLOCK_FOOTNOTE) {
+        /* Keep an empty target without adding a blank navigation entry. */
         block->kind = QW_BLOCK_PARAGRAPH;
         block->run_count = 0;
     }
