@@ -274,7 +274,12 @@ static void check_epub_notes(int ambiguous) {
     status = qw_sink_memory(&output, &sink);
     CHECK(status == QW_STATUS_OK);
     if (status == QW_STATUS_OK) {
-        CHECK(qw_write(doc, "epub", &options, &sink, NULL) == QW_STATUS_OK);
+        report = qw_report_create();
+        CHECK(report != NULL);
+        CHECK(qw_write(doc, "epub", &options, &sink, report) == QW_STATUS_OK);
+        CHECK(qw_report_loss_severity(report, (QwLossFeature)QW_FEATURE_FOOTNOTE)
+              == QW_LOSS_NONE);
+        qw_report_destroy(report);
         CHECK(qw_sink_close(&sink) == QW_STATUS_OK);
         again = read_epub(output.data, output.size, NULL, &status);
         CHECK(status == QW_STATUS_OK && again);
