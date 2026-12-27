@@ -1482,7 +1482,7 @@ static const QwProvider qw_epub_provider_descriptor = {
     {qw_epub_targets, 1, QW_VIEW_MASK(QW_VIEW_FLOW),
      QW_VIEW_MASK(QW_VIEW_FLOW),
      QW_FEATURE_TEXT | QW_FEATURE_STYLE | QW_FEATURE_TABLE | QW_FEATURE_IMAGE |
-         QW_FEATURE_LINK | QW_FEATURE_METADATA,
+         QW_FEATURE_LINK | QW_FEATURE_METADATA | QW_FEATURE_FOOTNOTE,
      QW_TIER_T1, QW_QUALITY_A, qw_epub_write},
     {0, 0, 0, 0, 0, 0, 0},
     {"corpus/quirewise-ebook/epub@1.0", qw_epub_oracles, 2, "reports/quirewise-ebook/epub.json"},
