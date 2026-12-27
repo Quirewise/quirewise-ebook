@@ -382,7 +382,9 @@ static const char *qw_ep_add_heading(QwEpubWriter *writer, int level,
              (unsigned long)(writer->nav_count + 1u));
     grown[writer->nav_count].level = level;
     grown[writer->nav_count].id =
-        qw_arena_strdup(writer->arena, identifier);
+        qw_arena_strdup(writer->arena,
+            block->id && !strncmp(block->id, "epub-anchor-", 12u)
+                ? block->id : identifier);
     grown[writer->nav_count].text =
         qw_arena_strdup(writer->arena, (const char *)text.data);
     writer->nav = grown;
@@ -405,7 +407,10 @@ static int qw_ep_block(QwEpubWriter *writer, const QwBlock *block) {
         }
         anchor = qw_ep_add_heading(writer, level, block);
         if (anchor != NULL) {
-            qw_ep_printf(out, "<h%d id=\"%s\">", level, anchor);
+            if (qw_ep_printf(out, "<h%d id=\"", level) != QW_STATUS_OK ||
+                qw_ep_escape(out, anchor) != QW_STATUS_OK ||
+                qw_ep_puts(out, "\">") != QW_STATUS_OK)
+                return QW_STATUS_ERR_OUT_OF_MEMORY;
         } else {
             qw_ep_printf(out, "<h%d>", level);
         }
@@ -414,7 +419,14 @@ static int qw_ep_block(QwEpubWriter *writer, const QwBlock *block) {
         break;
     }
     case QW_BLOCK_PARAGRAPH:
-        qw_ep_puts(out, "<p>");
+        if (block->id && !strncmp(block->id, "epub-anchor-", 12u)) {
+            if (qw_ep_puts(out, "<p id=\"") != QW_STATUS_OK ||
+                qw_ep_escape(out, block->id) != QW_STATUS_OK ||
+                qw_ep_puts(out, "\">") != QW_STATUS_OK)
+                return QW_STATUS_ERR_OUT_OF_MEMORY;
+        } else {
+            qw_ep_puts(out, "<p>");
+        }
         qw_ep_runs(out, block->runs, block->run_count);
         qw_ep_puts(out, "</p>\n");
         break;
