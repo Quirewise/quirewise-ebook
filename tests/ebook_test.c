@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "quirewise/core/core.h"
+#include "quirewise/core/zip_write.h"
 #include "quirewise/ebook/ebook.h"
 #include "epub_fixtures.h"
 #include "fb2_fixtures.h"
@@ -156,6 +157,117 @@ static void check_registry(void) {
     CHECK(quirewise_ebook_register_all(&error) == QW_STATUS_OK);
     CHECK(qw_registry_find_reader_for_format("epub") ==
           quirewise_epub_provider());
+}
+
+static void check_note_links(const QwDocument *document) {
+    const QwSection *section = first_section(document);
+    const QwBlock *first, *second, *paragraph;
+    CHECK(section != NULL);
+    if (!section) return;
+    CHECK(block_kind_count(section, QW_BLOCK_FOOTNOTE) == 2);
+    first = find_block(section, QW_BLOCK_FOOTNOTE, "Local note");
+    second = find_block(section, QW_BLOCK_FOOTNOTE, "Other note");
+    paragraph = find_block(section, QW_BLOCK_PARAGRAPH, "LocalRemote");
+    CHECK(first && second && paragraph);
+    CHECK(find_block(section, QW_BLOCK_PARAGRAPH, "Ordinary aside") != NULL);
+    if (!first || !second || !paragraph) return;
+    CHECK(paragraph < first && first < second);
+    CHECK(paragraph->run_count == 2);
+    if (paragraph->run_count == 2) {
+        const char *a = paragraph->runs[0].href, *b = paragraph->runs[1].href;
+        CHECK(a && a[0] == '#' && first->id && !strcmp(a + 1, first->id));
+        CHECK(b && b[0] == '#' && second->id && !strcmp(b + 1, second->id));
+    }
+    CHECK(second->run_count && (second->runs[0].style.flags & QW_STYLE_BOLD));
+}
+
+static int warning_count(const QwReport *report, const char *code) {
+    size_t i;
+    int count = 0;
+    for (i = 0; i < qw_report_warning_count(report); ++i) {
+        const QwWarning *warning = qw_report_warning(report, i);
+        if (warning && warning->code && !strcmp(warning->code, code)) ++count;
+    }
+    return count;
+}
+
+static void check_epub_notes(int ambiguous) {
+    static const char container[] =
+        "<container><rootfiles><rootfile full-path=\"OPS/book.opf\" "
+        "media-type=\"application/oebps-package+xml\"/></rootfiles></container>";
+    static const char package[] =
+        "<package><metadata/><manifest>"
+        "<item id=\"n\" href=\"notes.xhtml\" media-type=\"application/xhtml+xml\"/>"
+        "<item id=\"b\" href=\"text/body.xhtml\" media-type=\"application/xhtml+xml\"/>"
+        "</manifest><spine><itemref idref=\"b\"/><itemref idref=\"n\"/></spine></package>";
+    static const char body[] =
+        "<html xmlns:e=\"http://www.idpf.org/2007/ops\"><body>"
+        "<p><a e:type=\"noteref\" href=\"#fn\">Local</a>"
+        "<a e:type=\"noteref\" href=\"../notes.xhtml#fn\">Remote</a></p>"
+        "<aside id=\"fn\" e:type=\"annotation footnote\">Local note</aside>"
+        "<aside class=\"not-footnote\"><p>Ordinary aside</p></aside></body></html>";
+    static const char notes[] =
+        "<html><body><aside id=\"fn\" role=\"doc-footnote\">"
+        "<p><strong>Other note</strong></p></aside></body></html>";
+    static const char conflicts[] =
+        "<html xmlns:e=\"http://www.idpf.org/2007/ops\"><body>"
+        "<p><a href=\"#fn\">Duplicate</a><a e:type=\"noteref\" href=\"#none\">Missing</a>"
+        "<a href=\"#section\">Ordinary</a></p>"
+        "<aside class=\"footnote\" id=\"fn\">One</aside>"
+        "<aside class=\"footnote\" id=\"fn\">Two</aside></body></html>";
+    const char *chapter = ambiguous ? conflicts : body;
+    QwArena *arena = qw_arena_create(4096);
+    QwZipWriter *zip = qw_zip_writer_create(arena);
+    QwBuffer book, output;
+    QwDocument *doc, *again;
+    QwReport *report = qw_report_create();
+    QwWriteOptions options;
+    QwSink sink;
+    int status;
+    qw_buffer_init(&book);
+    qw_buffer_init(&output);
+    CHECK(zip != NULL);
+    if (!zip) { qw_arena_destroy(arena); qw_report_destroy(report); return; }
+    CHECK(qw_zip_writer_add(zip, "mimetype", "application/epub+zip", 20) == QW_STATUS_OK);
+    CHECK(qw_zip_writer_add(zip, "META-INF/container.xml", container, sizeof(container)-1) == QW_STATUS_OK);
+    CHECK(qw_zip_writer_add(zip, "OPS/book.opf", package, sizeof(package)-1) == QW_STATUS_OK);
+    CHECK(qw_zip_writer_add(zip, "OPS/notes.xhtml", notes, sizeof(notes)-1) == QW_STATUS_OK);
+    CHECK(qw_zip_writer_add(zip, "OPS/text/body.xhtml", chapter, strlen(chapter)) == QW_STATUS_OK);
+    CHECK(qw_zip_writer_finish(zip, &book) == QW_STATUS_OK);
+    qw_arena_destroy(arena);
+    doc = read_epub(book.data, book.size, report, &status);
+    qw_buffer_free(&book);
+    CHECK(warning_count(report, "ebook/ambiguous_footnote") == ambiguous);
+    CHECK(warning_count(report, "ebook/missing_footnote") == ambiguous);
+    qw_report_destroy(report);
+    CHECK(status == QW_STATUS_OK && doc);
+    if (!doc) return;
+    if (ambiguous) {
+        const QwSection *section = first_section(doc);
+        const QwBlock *p = section ? find_block(section, QW_BLOCK_PARAGRAPH, "Duplicate") : NULL;
+        CHECK(p && p->run_count == 3);
+        if (p && p->run_count == 3) {
+            CHECK(p->runs[0].href && !strcmp(p->runs[0].href, "#fn"));
+            CHECK(p->runs[1].href && !strcmp(p->runs[1].href, "#none"));
+            CHECK(p->runs[2].href && !strcmp(p->runs[2].href, "#section"));
+        }
+        qw_document_free(doc);
+        return;
+    }
+    check_note_links(doc);
+    qw_write_options_init(&options);
+    status = qw_sink_memory(&output, &sink);
+    CHECK(status == QW_STATUS_OK);
+    if (status == QW_STATUS_OK) {
+        CHECK(qw_write(doc, "epub", &options, &sink, NULL) == QW_STATUS_OK);
+        CHECK(qw_sink_close(&sink) == QW_STATUS_OK);
+        again = read_epub(output.data, output.size, NULL, &status);
+        CHECK(status == QW_STATUS_OK && again);
+        if (again) check_note_links(again);
+        qw_document_free(again);
+    }
+    qw_document_free(doc);
+    qw_buffer_free(&output);
 }
 
 static void check_basic(void) {
@@ -1001,6 +1113,8 @@ static void check_repair(void) {
 
 int main(void) {
     check_registry();
+    check_epub_notes(0);
+    check_epub_notes(1);
     check_basic();
     check_convert();
     check_errors();

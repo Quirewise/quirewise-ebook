@@ -5,6 +5,7 @@
 
 #include "quirewise/ebook/ebook.h"
 #include "ebook_internal.h"
+#include "epub_text_util.h"
 
 /* ------------------------------------------------------------ constants -- */
 
@@ -22,6 +23,13 @@ typedef struct QwEpubItemRef {
     int linear;
 } QwEpubItemRef;
 
+/* Resolve chapter-scoped fragments after reading the entire spine. */
+typedef struct QwEpubFragment {
+    const char *key;
+    const char *destination;
+    QwRun *reference;
+} QwEpubFragment;
+
 typedef struct QwEpub {
     QwArena *arena;
     QwDocumentBuilder *builder;
@@ -31,6 +39,11 @@ typedef struct QwEpub {
     QwXmlDoc *opf_doc;
     char *opf_dir;
     char *chapter_dir;
+    const char *chapter_path;
+    QwEpubFragment *fragments;
+    size_t fragment_count;
+    size_t fragment_capacity;
+    int fragment_error;
     size_t block_count;
     int warned_image;
     int warned_media;
@@ -38,6 +51,69 @@ typedef struct QwEpub {
 } QwEpub;
 
 /* --------------------------------------------------------------- utils --- */
+
+/* A marker with neither pointer records an explicit noteref. Ordinary links
+ * can point to non-note fragments and do not require a footnote target. */
+static int qw_epub_fragment(QwEpub *epub, const char *key, const char *destination,
+                            QwRun *reference) {
+    QwEpubFragment *entry;
+    if (!key) return QW_STATUS_ERR_OUT_OF_MEMORY;
+    if (*key == '#') {
+        key = qw_arena_printf(epub->arena, "%s%s", epub->chapter_path, key);
+        if (!key) return QW_STATUS_ERR_OUT_OF_MEMORY;
+    }
+    if (epub->fragment_count == epub->fragment_capacity) {
+        size_t capacity = epub->fragment_capacity ? epub->fragment_capacity * 2u : 16u;
+        if (capacity <= epub->fragment_capacity || capacity > SIZE_MAX / sizeof(*entry))
+            return QW_STATUS_ERR_RESOURCE_LIMIT;
+        entry = qw_arena_alloc(epub->arena, capacity * sizeof(*entry), sizeof(void *));
+        if (!entry) return QW_STATUS_ERR_OUT_OF_MEMORY;
+        if (epub->fragment_count)
+            memcpy(entry, epub->fragments, epub->fragment_count * sizeof(*entry));
+        epub->fragments = entry;
+        epub->fragment_capacity = capacity;
+    }
+    entry = &epub->fragments[epub->fragment_count++];
+    entry->key = key;
+    entry->destination = destination;
+    entry->reference = reference;
+    return QW_STATUS_OK;
+}
+
+static int qw_epub_compare_fragments(const void *a, const void *b) {
+    return strcmp(((const QwEpubFragment *)a)->key, ((const QwEpubFragment *)b)->key);
+}
+
+static void qw_epub_bind_notes(QwEpub *epub) {
+    QwEpubFragment *items = epub->fragments;
+    size_t i = 0;
+    if (!epub->fragment_count) return;
+    qsort(items, epub->fragment_count, sizeof(*items), qw_epub_compare_fragments);
+    while (i < epub->fragment_count) {
+        size_t j = i, destinations = 0;
+        int required = 0;
+        const char *destination = NULL;
+        while (j < epub->fragment_count && !strcmp(items[i].key, items[j].key)) {
+            if (items[j].destination) {
+                destination = items[j].destination;
+                ++destinations;
+            } else if (!items[j].reference) {
+                required = 1;
+            }
+            ++j;
+        }
+        if (destinations > 1 && epub->report)
+            qw_report_add_warning(epub->report, "ebook/ambiguous_footnote",
+                                  "multiple notes share an anchor", items[i].key);
+        if (!destinations && required && epub->report)
+            qw_report_add_warning(epub->report, "ebook/missing_footnote",
+                                  "the referenced note was not found", items[i].key);
+        for (; i < j; ++i) {
+            if (destinations == 1 && items[i].reference)
+                items[i].reference->href = destination;
+        }
+    }
+}
 
 static char *qw_epub_strdup(QwEpub *epub, const char *text) {
     return qw_arena_strdup(epub->arena, text);
@@ -147,42 +223,6 @@ static QwXmlDoc *qw_epub_load_xml(QwEpub *epub, const char *path) {
     return doc;
 }
 
-/* Appends text with whitespace runs collapsed to one space, keeping a single
- * leading/trailing space so inline elements stay separated. */
-static void qw_epub_append_space(QwBuffer *buffer) {
-    if (buffer->size > 0 && buffer->data[buffer->size - 1u] == ' ') {
-        return;
-    }
-    qw_buffer_append_byte(buffer, ' ');
-}
-
-static void qw_epub_append_text(QwBuffer *buffer, const char *text,
-                                size_t size) {
-    size_t i = 0;
-    int pending_space = 0;
-    if (size > 0 && (text[0] == ' ' || text[0] == '\t' || text[0] == '\n' ||
-                     text[0] == '\r')) {
-        qw_epub_append_space(buffer);
-    }
-    while (i < size) {
-        unsigned char c = (unsigned char)text[i];
-        if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0x0C) {
-            pending_space = 1;
-            i++;
-            continue;
-        }
-        if (pending_space) {
-            qw_epub_append_space(buffer);
-            pending_space = 0;
-        }
-        qw_buffer_append_byte(buffer, c);
-        i++;
-    }
-    if (pending_space) {
-        qw_epub_append_space(buffer);
-    }
-}
-
 static int qw_epub_is_block(const char *local) {
     static const char *const blocks[] = {
         "p", "div", "section", "article", "header", "footer", "main", "aside",
@@ -283,6 +323,11 @@ static void qw_epub_walk_inline(QwEpub *epub, QwBlock *block,
             continue;
         }
         if (qw_epub_is_block(child->local)) {
+            if (block->kind == QW_BLOCK_FOOTNOTE) {
+                if (block->run_count)
+                    qw_epub_append_run(epub, block, "\n", 1, flags, NULL, 0);
+                qw_epub_walk_inline(epub, block, child, flags, href, preserve_space);
+            }
             continue;
         }
         if (strcmp(child->local, "strong") == 0 ||
@@ -332,6 +377,13 @@ static void qw_epub_walk_inline(QwEpub *epub, QwBlock *block,
                     resolved = qw_epub_strdup(epub, target);
                 } else {
                     resolved = qw_epub_resolve(epub, epub->chapter_dir, target);
+                }
+                if (epub->chapter_path && resolved && !epub->fragment_error &&
+                    !strstr(resolved, "://") &&
+                    (qw_epub_token(qw_xml_attr(child, "http://www.idpf.org/2007/ops", "type"),
+                                   "noteref") ||
+                     qw_epub_token(qw_xml_attr_any(child, "role"), "doc-noteref"))) {
+                    epub->fragment_error = qw_epub_fragment(epub, resolved, NULL, NULL);
                 }
             }
             qw_epub_walk_inline(epub, block, child, flags,
@@ -416,6 +468,21 @@ static int qw_epub_node_has_text(const QwXmlNode *node) {
 
 /* --------------------------------------------------------------- blocks -- */
 
+/* Call only after the block is complete, when its run array is stable. */
+static int qw_epub_index_links(QwEpub *epub, QwBlock *block) {
+    size_t i;
+    if (!epub->chapter_path) return QW_STATUS_OK;
+    for (i = 0; i < block->run_count; ++i) {
+        QwRun *run = &block->runs[i];
+        const char *key = run->href;
+        int status;
+        if (!key || !strchr(key, '#') || strstr(key, "://")) continue;
+        status = qw_epub_fragment(epub, key, NULL, run);
+        if (status != QW_STATUS_OK) return status;
+    }
+    return QW_STATUS_OK;
+}
+
 static int qw_epub_emit_paragraph(QwEpub *epub, QwSection *section,
                                   const QwXmlNode *node,
                                   QwBlockKind kind, int heading_level) {
@@ -432,12 +499,29 @@ static int qw_epub_emit_paragraph(QwEpub *epub, QwSection *section,
         block->heading_level = heading_level;
     }
     qw_epub_walk_inline(epub, block, node, 0, NULL, 0);
+    if (epub->chapter_path) {
+        const char *id = qw_xml_attr_any(node, "id");
+        if (kind == QW_BLOCK_FOOTNOTE && id && *id) {
+            const char *key = qw_arena_printf(epub->arena, "%s#%s", epub->chapter_path, id);
+            const char *destination;
+            if (!block->id) return QW_STATUS_ERR_OUT_OF_MEMORY;
+            destination = qw_arena_printf(epub->arena, "#%s", block->id);
+            if (!destination) return QW_STATUS_ERR_OUT_OF_MEMORY;
+            status = qw_epub_fragment(epub, key, destination, NULL);
+            if (status != QW_STATUS_OK) return status;
+        }
+    }
     if (block->run_count == 0) {
         /* Empty paragraphs carry no content; keep the document compact. */
         block->kind = QW_BLOCK_PARAGRAPH;
         block->run_count = 0;
     }
-    return QW_STATUS_OK;
+    return qw_epub_index_links(epub, block);
+}
+
+static int qw_epub_is_list(const QwXmlNode *node) {
+    return node->kind == QW_XML_ELEMENT && node->local &&
+           (!strcmp(node->local, "ul") || !strcmp(node->local, "ol"));
 }
 
 static int qw_epub_emit_list(QwEpub *epub, QwSection *section,
@@ -448,7 +532,6 @@ static int qw_epub_emit_list(QwEpub *epub, QwSection *section,
         const QwXmlNode *item = list->children[i];
         QwBlock *block;
         size_t k;
-        int emitted = 0;
         int status;
         if (item->kind != QW_XML_ELEMENT || item->local == NULL ||
             strcmp(item->local, "li") != 0) {
@@ -465,41 +548,36 @@ static int qw_epub_emit_list(QwEpub *epub, QwSection *section,
         block->list.ordinal = ordinal;
         for (k = 0; k < item->child_count; k++) {
             const QwXmlNode *child = item->children[k];
-            if (child->kind == QW_XML_TEXT) {
-                QwBuffer buffer;
-                qw_buffer_init(&buffer);
-                qw_epub_append_text(&buffer, child->text, child->text_size);
-                if (buffer.size > 0) {
-                    qw_epub_append_run(epub, block, (const char *)buffer.data,
-                                       buffer.size, 0, NULL, 0);
-                    emitted = 1;
-                }
-                qw_buffer_free(&buffer);
-                continue;
+            if (qw_epub_is_list(child)) continue;
+            /* Discard indentation around nested lists, never spaces between
+             * adjacent inline elements. Visit the element itself for links. */
+            if (child->kind == QW_XML_TEXT && child->text &&
+                ((k && qw_epub_is_list(item->children[k-1])) ||
+                 (k+1 < item->child_count && qw_epub_is_list(item->children[k+1]))) &&
+                strspn(child->text, " \t\r\n") == child->text_size) continue;
+            if (child->kind == QW_XML_ELEMENT && child->local &&
+                qw_epub_is_block(child->local)) {
+                qw_epub_walk_inline(epub, block, child, 0, NULL, 0);
+            } else {
+                QwXmlNode span = {0};
+                span.children = &item->children[k];
+                span.child_count = 1;
+                qw_epub_walk_inline(epub, block, &span, 0, NULL, 0);
             }
-            if (child->kind != QW_XML_ELEMENT || child->local == NULL) {
-                continue;
-            }
-            if (strcmp(child->local, "ul") == 0 ||
-                strcmp(child->local, "ol") == 0) {
+        }
+        if (!block->run_count) block->kind = QW_BLOCK_PARAGRAPH;
+        status = qw_epub_index_links(epub, block);
+        if (status != QW_STATUS_OK) return status;
+        /* Appending children may relocate the builder's block array. */
+        for (k = 0; k < item->child_count; k++) {
+            const QwXmlNode *child = item->children[k];
+            if (qw_epub_is_list(child)) {
                 status = qw_epub_emit_list(epub, section, child, level + 1,
                                            strcmp(child->local, "ol") == 0);
                 if (status != QW_STATUS_OK) {
                     return status;
                 }
-                continue;
             }
-            if (qw_epub_is_block(child->local)) {
-                qw_epub_walk_inline(epub, block, child, 0, NULL, 0);
-            } else {
-                qw_epub_walk_inline(epub, block, child, 0, NULL, 0);
-            }
-            if (block->run_count > 0) {
-                emitted = 1;
-            }
-        }
-        if (!emitted) {
-            block->kind = QW_BLOCK_PARAGRAPH;
         }
     }
     return QW_STATUS_OK;
@@ -873,6 +951,12 @@ static int qw_epub_walk_child(QwEpub *epub, QwSection *section,
         QwBlock *block;
         return qw_epub_add_block(epub, section, QW_BLOCK_HR, &block);
     }
+    if (strcmp(child->local, "aside") == 0 &&
+        (qw_epub_token(qw_xml_attr(child, "http://www.idpf.org/2007/ops", "type"), "footnote") ||
+         qw_epub_token(qw_xml_attr_any(child, "role"), "doc-footnote") ||
+         qw_epub_token(qw_xml_attr_any(child, "class"), "footnote"))) {
+        return qw_epub_emit_paragraph(epub, section, child, QW_BLOCK_FOOTNOTE, 0);
+    }
     if (strcmp(child->local, "div") == 0 ||
         strcmp(child->local, "section") == 0 ||
         strcmp(child->local, "article") == 0 ||
@@ -952,35 +1036,6 @@ static void qw_epub_metadata(QwEpub *epub, const QwXmlNode *package) {
 }
 
 /* ---------------------------------------------------------------- repair --- */
-
-static void qw_epub_strip_tags(QwBuffer *out, const char *start, size_t size) {
-    size_t i = 0;
-    int pending_space = 0;
-    while (i < size) {
-        unsigned char c = (unsigned char)start[i];
-        if (c == '<') {
-            while (i < size && start[i] != '>') {
-                i++;
-            }
-            if (i < size) {
-                i++;
-            }
-            pending_space = out->size > 0;
-            continue;
-        }
-        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
-            pending_space = out->size > 0;
-            i++;
-            continue;
-        }
-        if (pending_space) {
-            qw_buffer_append_byte(out, ' ');
-            pending_space = 0;
-        }
-        qw_buffer_append_byte(out, (char)c);
-        i++;
-    }
-}
 
 static int qw_epub_salvage_chapter(QwEpub *epub, QwSection *section,
                                    const char *path) {
@@ -1372,7 +1427,9 @@ static int qw_epub_read(const QwProvider *provider, QwSource *source,
                              "a chapter has no body", path);
                 continue;
             }
+            epub.chapter_path = path;
             status = qw_epub_walk_blocks(&epub, section, body);
+            if (status == QW_STATUS_OK) status = epub.fragment_error;
             if (status != QW_STATUS_OK) {
                 qw_buffer_free(&buffer);
                 return status;
@@ -1381,6 +1438,7 @@ static int qw_epub_read(const QwProvider *provider, QwSource *source,
         }
     }
     qw_buffer_free(&buffer);
+    qw_epub_bind_notes(&epub);
     if (chapters == 0 && epub.zip_error_status == QW_STATUS_ERR_RESOURCE_LIMIT) {
         qw_error_set(&error, QW_STATUS_ERR_RESOURCE_LIMIT,
                      "ebook/zip_budget",

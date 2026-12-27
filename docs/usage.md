@@ -33,6 +33,31 @@ quotes and rules. The chapter path sets the base for relative `img`/`a` hrefs,
 so `img src="images/pic.png"` in `OEBPS/ch1.xhtml` becomes
 `OEBPS/images/pic.png`.
 
+### Footnote links
+
+The EPUB reader recognizes an XHTML `aside` with an EPUB `footnote` type,
+a `doc-footnote` role, or the legacy `footnote` class. The Flow view stores
+its text and inline styles in a `QW_BLOCK_FOOTNOTE`. Nested blocks become
+inline content. The original nested structure is not retained.
+
+Paragraph, heading and list links to a unique note use `#` followed by the Flow
+block ID. For example, a link to `../notes.xhtml#n1` can become
+`#flow:block:3`. Compare the part after `#` with the destination block's
+`id` in the same document. IDs can change when a book is rebuilt. The EPUB
+writer emits the block ID on the note in its single output chapter.
+
+The lookup uses the chapter path and fragment together. Duplicate note IDs
+within one chapter produce `ebook/ambiguous_footnote`. An explicit local
+`noteref` without a matching note produces `ebook/missing_footnote`.
+Neither case rewrites the link to an arbitrary block. Ordinary unresolved
+links retain the usual link handling. This mapping covers linear spine
+chapters and does not reconstruct the original navigation document.
+
+Nested lists retain their level and ordered or unordered kind. Inline links
+and emphasis on a list item are read before its child lists. Whitespace-only
+indentation around a nested list is excluded from the parent item's text.
+The Flow view groups the parent's inline content before its children.
+
 Metadata: `dc:title → title`, `dc:creator → author`, `dc:language → language`,
 `dc:subject → subject`, `dc:description → subject` when no subject is present.
 
