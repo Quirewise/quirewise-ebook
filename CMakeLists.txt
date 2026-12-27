@@ -105,10 +105,14 @@ target_include_directories(quirewise_ebook
         "${CMAKE_CURRENT_SOURCE_DIR}/src/v03/ebook/src/formats/text")
 target_link_libraries(quirewise_ebook
     PUBLIC Quirewise::Core Quirewise::Types Quirewise::Deflate Quirewise::Crypto Quirewise::Charset
-    PRIVATE
-        $<BUILD_INTERFACE:Quirewise::Archive>
-        $<BUILD_INTERFACE:Quirewise::Data>
-        $<BUILD_INTERFACE:Quirewise::Txt>)
+    PRIVATE Quirewise::Archive Quirewise::Data Quirewise::Txt)
+if(QUIREWISE_BUILD_SHARED AND UNIX)
+    # Make indirect ELF dependencies discoverable in separate prefixes.
+    target_link_libraries(quirewise_ebook INTERFACE
+        $<INSTALL_INTERFACE:$<LINK_ONLY:Quirewise::Archive>>
+        $<INSTALL_INTERFACE:$<LINK_ONLY:Quirewise::Data>>
+        $<INSTALL_INTERFACE:$<LINK_ONLY:Quirewise::Txt>>)
+endif()
 
 if(MSVC)
     target_compile_options(quirewise_ebook PRIVATE /W4)
